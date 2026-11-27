@@ -1,6 +1,6 @@
 {
   "name": "listspace",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Listspace from the command line: the agentic project memory, for people and coding agents.",
   "keywords": [
     "listspace",
@@ -16,11 +16,11 @@
   ],
   "homepage": "https://listspace.app/docs/agents",
   "bugs": {
-    "url": "https://github.com/listspace/agent/issues"
+    "url": "https://github.com/listspace/listspace-agent/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/listspace/agent.git",
+    "url": "git+https://github.com/listspace/listspace-agent.git",
     "directory": "cli"
   },
   "license": "MIT",
@@ -41,7 +41,7 @@
   "scripts": {
     "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/listspace.mjs --banner:js=\"#!/usr/bin/env node\"",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test build/test/api.test.js build/test/cli.test.js build/test/config.test.js build/test/commands.test.js build/test/attach.test.js build/test/tools.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test build/test/api.test.js build/test/cli.test.js build/test/config.test.js build/test/commands.test.js build/test/attach.test.js build/test/attachVersion.test.js build/test/tools.test.js",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {

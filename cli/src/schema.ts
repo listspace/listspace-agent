@@ -16,8 +16,10 @@ import {
   type Decoder,
 } from './decode.js'
 
-export const LIST_KINDS = ['info', 'capture', 'backlog', 'todo', 'doing', 'done'] as const
+export const LIST_KINDS = ['info', 'capture', 'backlog', 'todo', 'doing', 'review', 'done'] as const
 export type ListKind = (typeof LIST_KINDS)[number]
+/** The kinds next can take work from: every kind but review, which holds finished work for the user. */
+export const NEXT_KINDS: readonly ListKind[] = LIST_KINDS.filter((kind) => kind !== 'review')
 
 const listKind = nullable(literal(...LIST_KINDS))
 
@@ -224,6 +226,8 @@ export const attached = object({
     mime_type: nullable(string),
     size_bytes: nullable(number),
     url: string,
+    /** 1 for a file never replaced, 2 and up for a newer version; null from a server that does not say. */
+    version: withDefault(nullable(number), null),
   }),
 })
 export type Attached = Decoded<typeof attached>
@@ -241,4 +245,9 @@ export type LargeUploadLink = Decoded<typeof largeUploadLink>
 export const largeUploadLinks = object({
   links: array(object({ index: number, upload_url: string, finish_url: nullable(string), expires_at: withDefault(nullable(string), null) })),
   refused: array(object({ index: number, filename: string, message: string })),
+})
+
+/** GET /items/:id/attachments: the item's current files (an older version is counted on its current file). */
+export const currentFiles = object({
+  attachments: array(object({ id: string, filename: string, version: withDefault(number, 1) })),
 })

@@ -46,6 +46,15 @@ test('session by board title prints guidance and instructions before the work', 
   assert.match(text, /level 3 \(Capture\)/)
 })
 
+test('session sends no detail: the default (the full answer) is what this version reads, on old and new servers alike', async () => {
+  const result = await runCli(['session', BOARD_ID], { [`GET /boards/${BOARD_ID}/session`]: { body: sessionBody } })
+  assert.equal(result.code, 0)
+  const request = result.sent[0]
+  assert.ok(request)
+  assert.equal(request.path, `/boards/${BOARD_ID}/session`)
+  assert.equal([...request.query.keys()].length, 0)
+})
+
 test('--json prints the server data as is', async () => {
   const result = await runCli(['session', BOARD_ID, '--json'], { [`GET /boards/${BOARD_ID}/session`]: { body: sessionBody } })
   assert.equal(result.code, 0)

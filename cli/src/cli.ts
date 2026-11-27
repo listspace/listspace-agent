@@ -9,6 +9,7 @@ import {
   accountCommand,
   addCommand,
   attachCommand,
+  type AttachVersion,
   boardCommand,
   boardsCommand,
   claimCommand,
@@ -38,7 +39,7 @@ import {
   updateCommand,
 } from './tools.js'
 import { configDir, loadToken, removeToken, saveToken, type Env } from './config.js'
-import { LIST_KINDS, account, type ListKind } from './schema.js'
+import { LIST_KINDS, NEXT_KINDS, account, type ListKind } from './schema.js'
 import { VERSION } from './version.js'
 
 export interface Io {
@@ -82,7 +83,7 @@ Write (the board's agent access level decides what is made and what waits in the
   comment <item> <text>     Add a comment (markdown) to an item.
   move <item> <list>
   done <item>               Move to the board's done list.
-  list add <board> <title> [--kind info|capture|backlog|todo|doing|done]
+  list add <board> <title> [--kind info|capture|backlog|todo|doing|review|done]
   list rename <list> <title>   Here <list> is a list id.
   undo <request_id>         Take back one of your own calls.
   Writes take --inbox --reason "<why>" to suggest instead of change.
@@ -96,13 +97,22 @@ Every MCP tool (the same tools, levels and results as the MCP server)
                             idempotency_key, so a retry never makes it twice.
 
 Files from this computer (needs level 4, Act; a file cannot wait in the Inbox)
-  attach <item> <file> [<file>...]
+  attach <item> <file> [<file>...] [--new-version | --version-of <attachment id>]
                             Upload files to an item: images, PDF, Office
                             files, text, Markdown, CSV, JSON, archives, audio
                             and video. Up to the plan's size of one file
                             (Free 25 MB, Pro 2 GB, a team's boards 5 GB), at
                             most 4 GB from here; over 8 MB the file goes
                             straight to file storage.
+                            --new-version: a file with the name of a current
+                            file on the item becomes its newest version (the
+                            old one is kept as an older version). No file of
+                            that name: it is added as a new file, and the
+                            output says so. Several files of that name: it
+                            stops and lists them.
+                            --version-of: the attachment id of the current
+                            file to replace (one file; ids come from
+                            call list_attachments).
 
 Work on your own (needs level 4, Act; other agents leave a claimed item alone)
   next <board> [--kinds todo,backlog] [--label <id>] [--no-move] [--ttl <minutes>]
@@ -117,7 +127,7 @@ Work on your own (needs level 4, Act; other agents leave a claimed item alone)
   the item renews it.
 
 <board> is an id or a title, <list> an id, a title or a kind (todo, doing, done,
-info, capture, backlog), <item> an item id.
+info, capture, backlog, review), <item> an item id.
 
 Options
   --json      Print the server's JSON (for agents and scripts).
@@ -159,6 +169,8 @@ const OPTIONS = {
   label: { type: 'string', multiple: true },
   'no-move': { type: 'boolean' },
   ttl: { type: 'string' },
+  'new-version': { type: 'boolean' },
+  'version-of': { type: 'string' },
 } as const
 
 type Flags = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>['values']
@@ -193,13 +205,21 @@ function ttlFrom(flags: Flags): ClaimMinutes | null {
 }
 
 /** --kinds todo,backlog: list kinds in order, each known and given once. */
+function versionFrom(flags: Flags): AttachVersion {
+  const sameName = flags['new-version'] === true
+  const picked = flags['version-of']
+  if (sameName && picked !== undefined) return usage('Give --new-version or --version-of <attachment id>, not both.')
+  if (picked !== undefined) return { kind: 'of', attachmentId: picked.trim() }
+  return sameName ? { kind: 'same_name' } : { kind: 'new_file' }
+}
+
 function kindsFrom(flags: Flags): ListKind[] {
   if (flags.kinds === undefined) return []
   const kinds: ListKind[] = []
   for (const part of flags.kinds.split(',')) {
     const wanted = part.trim().toLowerCase()
-    const kind = LIST_KINDS.find((candidate) => candidate === wanted)
-    if (kind === undefined) return usage(`--kinds takes a comma list of ${LIST_KINDS.join(', ')}; "${part.trim()}" is not one.`)
+    const kind = NEXT_KINDS.find((candidate) => candidate === wanted)
+    if (kind === undefined) return usage(`--kinds takes a comma list of ${NEXT_KINDS.join(', ')}; "${part.trim()}" is not one.`)
     if (!kinds.includes(kind)) kinds.push(kind)
   }
   return kinds
@@ -386,8 +406,9 @@ async function dispatch(command: string, args: readonly string[], flags: Flags, 
       const [item, ...paths] = args
       if (item === undefined || paths.length === 0) return usage('`attach` takes <item> and one or more files.')
       if (flags.inbox === true) return usage('A file cannot wait in the Inbox: attaching needs level 4 (Act) on the board.')
+      const version = versionFrom(flags)
       const files = await prepareFiles(paths, io.readFile)
-      return attachCommand(await clientFor(io, dir), { item, files })
+      return attachCommand(await clientFor(io, dir), { item, files, version })
     }
     case 'undo': {
       const [requestId] = positionals(command, args, ['request_id'])

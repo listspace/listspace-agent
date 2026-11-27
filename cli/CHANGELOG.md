@@ -2,6 +2,11 @@
 
 One version runs through the CLI, the skill and the Claude Code plugin, so each entry covers all three.
 
+## 0.8.0
+
+- `listspace attach <item> <file> --new-version`: the file becomes the newest version of the current file on the item with the same name, and the old one is kept as an older version (the same as **Upload a new version** in the app). With no current file of that name the file is added as a new file and the output says so; with more than one the command stops before sending anything and lists their ids. `--version-of <attachment id>` picks the file to replace (one file per command). The output says `as version 2`. Large files carry it too. Nothing changed on the server: it already took `replaces_attachment_id`, so this works against the current deploy.
+- The skill's CLI and file pages describe both flags.
+
 ## 0.7.0
 
 - Upload links for several files in one call: `get_upload_link` takes `files`, up to 25 entries each with `item_id`, `filename` and `size_bytes`, and the REST API has `POST /v1/upload-links` for the same. `listspace attach` uses it when it sends two or more files over 8 MB: it asks for the links of a few files at a time, right before sending them: a file joins a chunk only while the bytes queued ahead of it stay under about 500 MB, since a link for a large file holds room in storage and its upload must start within 15 minutes. A link that has run out or runs out within a minute is replaced by a fresh one before its upload. The CLI sends the files that got a link, names the ones that did not, and goes back to one link a file on a server that does not have the route yet. Publish this CLI after the server (the functions) is deployed.

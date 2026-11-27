@@ -60,7 +60,7 @@ Write (the board's agent access level decides what is made and what waits in the
   comment <item> <text>     Add a comment (markdown) to an item.
   move <item> <list>
   done <item>               Move to the board's done list.
-  list add <board> <title> [--kind info|capture|backlog|todo|doing|done]
+  list add <board> <title> [--kind info|capture|backlog|todo|doing|review|done]
   list rename <list> <title>   Here <list> is a list id.
   undo <request_id>         Take back one of your own calls.
   Writes take --inbox --reason "<why>" to suggest instead of change.
@@ -71,7 +71,8 @@ Every MCP tool (the same tools, levels and results as the MCP server)
   call <tool> ['<json>']    Run a tool with its arguments as one JSON object.
 
 Files from this computer (needs level 4, Act)
-  attach <item> <file> [<file>...]   Up to the plan's size of one file, at most 4 GB.
+  attach <item> <file> [<file>...] [--new-version | --version-of <attachment id>]
+                                     Up to the plan's size of one file, at most 4 GB.
 
 Work on your own (needs level 4, Act)
   next <board> [--kinds todo,backlog] [--label <id>] [--no-move] [--ttl <minutes>]
@@ -116,6 +117,14 @@ npx listspace attach 2b6f0c1e-... ./contract.pdf ./screenshots/footer.png
 ```
 
 The type comes from the extension: images (jpg, png, gif, webp, svg), PDF, Word, Excel and PowerPoint files, text, Markdown, CSV, JSON, archives (zip, rar, 7z), audio and video. Each file can be as large as the plan of the board's owner allows (Free 25 MB, Pro 2 GB, a team's boards 5 GB), at most 4 GB from the CLI. A file over 8 MB goes straight to Listspace's file storage, sent from disk, and is put on the item when it has arrived. Every file is checked before the first one is sent. Attaching needs level 4 (Act) on the board: a file cannot wait in the Inbox.
+
+Uploading a file again adds a second file by default. To make it the next version of the file already on the item, add `--new-version`:
+
+```bash
+npx listspace attach 2b6f0c1e-... ./contract.pdf --new-version
+```
+
+The current file with the same name becomes version 2 and the old one is kept as an older version, with its comments. If the item has no current file with that name, the file is added as a new file and the output says so. If two current files share the name, nothing is sent: the command lists them, and `--version-of <attachment id>` picks one (one file per command; the ids are in `npx listspace call list_attachments --json '{"item_id": "..."}'`). It follows the same rules as **Upload a new version** in the app, including storage, the virus check and the bin.
 
 ## Output for agents and scripts
 

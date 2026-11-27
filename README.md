@@ -1,6 +1,6 @@
 # Listspace for coding agents
 
-The pieces that let an agent use a Listspace board as its project memory. This folder is public as github.com/listspace/agent, and the CLI is on npm as [`listspace`](https://www.npmjs.com/package/listspace). Install and sign in with:
+The pieces that let an agent use a Listspace board as its project memory. This folder is public as github.com/listspace/listspace-agent, and the CLI is on npm as [`listspace`](https://www.npmjs.com/package/listspace). Install and sign in with:
 
 ```bash
 npx listspace login     # paste a personal token from Listspace: Settings > Your AI > API tokens
@@ -119,8 +119,8 @@ The board rules arrive with the Listspace server's instructions at the start of 
 
 ## Publishing
 
-1. **Skill via `npx skills add`**: published. The public repository `listspace/agent` holds this folder at its root, so `npx skills add listspace/agent` works.
-2. **CLI on npm**: published as the unscoped `listspace` (0.7.0). To release a new version: bump the one version (see "Editing the skill"), check the package contents with `npm pack --dry-run`, then `npm publish` from `agent/cli` with an npm account with 2FA. `prepublishOnly` runs the type check, tests and build.
-3. **Claude Code plugin**: the public repo doubles as a marketplace (`.claude-plugin/marketplace.json`), so users run `/plugin marketplace add listspace/agent` and `/plugin install listspace@listspace`. Listing in Anthropic's plugin directory is a separate submission; the owner decides on it, with privacy policy and terms URLs for that listing.
+1. **Skill via `npx skills add`**: published. The public repository `listspace/listspace-agent` holds this folder at its root, so `npx skills add listspace/listspace-agent` works.
+2. **CLI on npm**: published as the unscoped `listspace` (0.8.0). To release a new version: bump the one version (see "Editing the skill"), check the package contents with `npm pack --dry-run`, then `npm publish` from `agent/cli` with an npm account with 2FA. `prepublishOnly` runs the type check, tests and build.
+3. **Claude Code plugin**: the public repo doubles as a marketplace (`.claude-plugin/marketplace.json`), so users run `/plugin marketplace add listspace/listspace-agent` and `/plugin install listspace@listspace`. Listing in Anthropic's plugin directory is a separate submission; the owner decides on it, with privacy policy and terms URLs for that listing.
 
 Sources: Claude Code plugin manifest reference (https://code.claude.com/docs/en/plugins-reference), plugin loading and `--plugin-dir` (https://code.claude.com/docs/en/plugins/loading), marketplace reference (https://code.claude.com/docs/en/plugins/marketplace-reference), skills (https://code.claude.com/docs/en/skills), Agent Skills specification (https://agentskills.io/specification), the skills CLI (https://github.com/vercel-labs/skills), and Postiz's agent repo as the model (https://github.com/gitroomhq/postiz-agent).

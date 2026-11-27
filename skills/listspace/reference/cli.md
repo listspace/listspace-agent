@@ -1,6 +1,6 @@
 # The listspace CLI
 
-Use it when the MCP tools are not connected. Always pass `--json` and read the JSON. It uses a personal token: the commands below call the REST API, and `call` runs any MCP tool through the MCP server, with the same agent access levels and results. It is the `listspace` package on npm: without a global install (`npm install -g listspace`), run each command as `npx listspace ...`.
+Use it when the MCP tools are not connected. Always pass `--json` and read the JSON. It uses a personal token: the short commands call the REST API, except `comment`, `update` and `list`, which call the matching MCP tool, and `call` runs any MCP tool through the MCP server, with the same agent access levels and results. It is the `listspace` package on npm: without a global install (`npm install -g listspace`), run each command as `npx listspace ...`.
 
 ## Sign in
 
@@ -27,11 +27,11 @@ The user runs `npx listspace login` once and pastes a token from Listspace (Sett
 | `listspace next <board> [--kinds todo,backlog] [--label <id>] [--no-move] [--ttl <minutes>] --json` | `next_item` |
 | `listspace claim <item> [--ttl <minutes>] --json` | `claim_item` |
 | `listspace release <item> --json` | `release_item` |
-| `listspace attach <item> <file> [<file>...] --json` | `attach_file`, reading the files from disk |
+| `listspace attach <item> <file> [<file>...] [--new-version \| --version-of <attachment id>] --json` | `attach_file`, reading the files from disk |
 
-`next`, `claim` and `release` need level 4 (Act). `--kinds` is a comma list of list kinds in order of preference (default `todo`, then `backlog`); `--label` takes a label id and can be repeated or given as a comma list (items must have all of them); `--no-move` leaves the item in its list instead of moving it to Doing; `--ttl` is 5 to 1440 minutes (default 120). Read `outcome`: `empty` means nothing is left, `taken` means another agent holds the item, so leave it. The loop: [autonomy.md](autonomy.md).
+`next`, `claim` and `release` need level 4 (Act). `--kinds` is a comma list of list kinds in order of preference (default `todo`, then `backlog`; never `review`); `--label` takes a label id and can be repeated or given as a comma list (items must have all of them); `--no-move` leaves the item in its list instead of moving it to Doing; `--ttl` is 5 to 1440 minutes (default 120). Read `outcome`: `empty` means nothing is left, `taken` means another agent holds the item, so leave it. The loop: [autonomy.md](autonomy.md).
 
-`<board>` is an id or a title; `<list>` is an id, a title or a kind (`todo`, `doing`, `done`, `info`, `backlog`; `capture` needs the title, since Ideas and Bugs share it); `<item>` is an item id.
+`<board>` is an id or a title; `<list>` is an id, a title or a kind (`todo`, `doing`, `review`, `done`, `info`, `backlog`; `capture` needs the title, since Ideas and Bugs share it); `<item>` is an item id.
 
 Every write sends its own `Idempotency-Key`. After a network error or a 502, 503 or 504 the CLI sends it once more with the same key, so a lost answer never adds a second item. If a write still fails that way, check with `listspace board <board> --json` before you run it again.
 
@@ -47,7 +47,7 @@ Writes take `--inbox --reason "<why>"` to suggest instead of change, or `--reaso
 | 3 | Not signed in or token revoked | Ask the user to run `listspace login` |
 | 4 | Rate limited | Wait `error.retry_after_seconds`, then retry once. If the message says the Inbox is full or the hourly cap is reached, tell the user instead |
 
-`attach` uploads files from this computer (up to the plan's size of one file, at most 4 GB; see [files.md](files.md)). It needs level 4 (Act); a file cannot wait in the Inbox.
+`attach` uploads files from this computer (up to the plan's size of one file, at most 4 GB; see [files.md](files.md)). It needs level 4 (Act); a file cannot wait in the Inbox. With `--new-version` a file whose name matches a current file on the item becomes that file's newest version (the old one is kept); with no match it is added as a new file and the text output says so; with two matches nothing is sent and the error lists their ids. `--version-of <attachment id>` picks the file to replace (one file per command).
 
 ## Every other tool: `call`
 

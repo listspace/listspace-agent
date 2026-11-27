@@ -137,7 +137,7 @@ export function formatUndo(result: UndoResult): string {
 /** Another agent holds the item: say who and until when, and not to work on it. */
 function formatTaken(result: Taken): string {
   return [
-    `Taken: ${result.claimed_by.agent_name ?? 'another app or assistant'} is working on this item until ${result.claimed_by.expires_at}.`,
+    `Taken: ${result.claimed_by.agent_name ?? 'another app or AI'} is working on this item until ${result.claimed_by.expires_at}.`,
     result.message,
   ].join('\n')
 }
@@ -198,7 +198,8 @@ export function formatAttached(results: readonly Attached[]): string {
   return results
     .map(({ attachment, level }) => {
       const size = attachment.size_bytes === null ? '' : ` (${formatSize(attachment.size_bytes)})`
-      return `Attached "${attachment.filename}"${size} to ${attachment.item_id}  ${attachment.id} (${levelText(level)}).`
+      const version = attachment.version !== null && attachment.version > 1 ? ` as version ${attachment.version}` : ''
+      return `Attached "${attachment.filename}"${size}${version} to ${attachment.item_id}  ${attachment.id} (${levelText(level)}).`
     })
     .join('\n')
 }

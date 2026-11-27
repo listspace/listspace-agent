@@ -1,6 +1,7 @@
 // A fake Listspace API for the tests: answers by "METHOD /path" and records
 // every request, so tests check both what the CLI sent and what it printed.
 
+import { rmSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -85,7 +86,17 @@ export async function runCli(
   return { code, stdout: out.join('\n'), stderr: err.join('\n'), sent: api.sent }
 }
 
-export const tempDir = (): Promise<string> => mkdtemp(join(tmpdir(), 'listspace-cli-test-'))
+// Every folder is removed when the test process ends
+const madeDirs: string[] = []
+process.on('exit', () => {
+  for (const dir of madeDirs) rmSync(dir, { recursive: true, force: true })
+})
+
+export const tempDir = async (): Promise<string> => {
+  const dir = await mkdtemp(join(tmpdir(), 'listspace-cli-test-'))
+  madeDirs.push(dir)
+  return dir
+}
 
 // ---- Sample answers, shaped like docs/API.md ----
 

@@ -28,6 +28,7 @@ import {
   boardSummary,
   claimResult,
   createdBoard,
+  currentFiles,
   inbox,
   item,
   nextResult,
@@ -278,6 +279,68 @@ export interface FileToAttach {
   readonly fileName: string
   readonly mimeType: string
   readonly content: { readonly kind: 'bytes'; readonly bytes: Uint8Array } | { readonly kind: 'blob'; readonly blob: Blob; readonly sizeBytes: number }
+  /** The current file this upload becomes the newest version of (replaces_attachment_id); set by resolveVersions. */
+  readonly replaces?: string
+}
+
+/**
+ * What an upload does when the item already has files: add a new file (the
+ * default), become the next version of the current file with the same name
+ * (--new-version), or of one file picked by its attachment id (--version-of).
+ */
+export type AttachVersion =
+  | { readonly kind: 'new_file' }
+  | { readonly kind: 'same_name' }
+  | { readonly kind: 'of'; readonly attachmentId: string }
+
+/** The field the server takes, left out for a plain new file. */
+const replacesField = (file: FileToAttach): { replaces_attachment_id?: string } => (file.replaces === undefined ? {} : { replaces_attachment_id: file.replaces })
+
+/**
+ * Works out, before any byte is sent, which current file each upload
+ * replaces. --version-of takes one file and trusts the id (the server checks
+ * it is a current file of this item). --new-version reads the item's current
+ * files once: a file with no current file of its name is added as a new file
+ * and a note says so; more than one current file with its name stops the
+ * command and lists them. Two files in one command with the same name stop it
+ * too: the second would replace the first.
+ */
+async function resolveVersions(client: ApiClient, item: string, files: readonly FileToAttach[], version: AttachVersion): Promise<{ files: FileToAttach[]; notes: string[] }> {
+  switch (version.kind) {
+    case 'new_file':
+      return { files: [...files], notes: [] }
+    case 'of': {
+      if (!UUID.test(version.attachmentId)) return fail({ kind: 'usage', message: `"${version.attachmentId}" is not an attachment id. Attachment ids come from \`listspace call list_attachments --json '{"item_id": "${item}"}'\`.` })
+      if (files.length !== 1) return fail({ kind: 'usage', message: '--version-of replaces one file, so give it exactly one file.' })
+      return { files: files.map((file) => ({ ...file, replaces: version.attachmentId })), notes: [] }
+    }
+    case 'same_name': {
+      const names = files.map((file) => file.fileName)
+      const twice = names.find((name, index) => names.indexOf(name) !== index)
+      if (twice !== undefined) return fail({ kind: 'usage', message: `${twice} is given twice, and --new-version would make the second one replace the first. Send one at a time.` })
+      const current = (await client.data('GET', `/items/${path(item)}/attachments`, currentFiles)).value.attachments
+      const out: FileToAttach[] = []
+      const notes: string[] = []
+      for (const file of files) {
+        const same = current.filter((entry) => entry.filename === file.fileName)
+        const [only, ...others] = same
+        if (only === undefined) {
+          out.push(file)
+          notes.push(`No current file named "${file.fileName}" on this item, so it was added as a new file.`)
+        } else if (others.length > 0) {
+          const lines = same.map((entry) => `  ${entry.id}  ${entry.filename} (version ${entry.version})`).join('\n')
+          return fail({ kind: 'usage', message: `${same.length} current files on this item are named "${file.fileName}". Nothing was sent. Pick one with --version-of <attachment id>:\n${lines}` })
+        } else {
+          out.push({ ...file, replaces: only.id })
+        }
+      }
+      return { files: out, notes }
+    }
+    default: {
+      const exhaustive: never = version
+      return exhaustive
+    }
+  }
 }
 
 /**
@@ -346,19 +409,21 @@ interface NoLink {
  * named at the end; the others still go. When one fails otherwise, the error
  * says which files were attached already, so they are not sent twice.
  */
-export async function attachCommand(client: ApiClient, input: { item: string; files: readonly FileToAttach[] }): Promise<Output> {
+export async function attachCommand(client: ApiClient, input: { item: string; files: readonly FileToAttach[]; version?: AttachVersion }): Promise<Output> {
   if (!UUID.test(input.item)) return fail({ kind: 'usage', message: `"${input.item}" is not an item id. Item ids come from \`listspace board <board>\`.` })
+  const resolved = await resolveVersions(client, input.item, input.files, input.version ?? { kind: 'new_file' })
+  const files = resolved.files
   const results: Attached[] = []
   const raw: unknown[] = []
   const skipped: { readonly name: string; readonly reason: string }[] = []
   const links = new Map<FileToAttach, LargeUploadLink | NoLink>()
   // An older server has no POST /upload-links: one link a file, as before
   let batches = true
-  for (const [position, file] of input.files.entries()) {
+  for (const [position, file] of files.entries()) {
     try {
       let made: LargeUploadLink | undefined
       if (file.content.kind === 'blob') {
-        if (batches && !links.has(file)) batches = await askForLinks(client, input.item, input.files.slice(position), links)
+        if (batches && !links.has(file)) batches = await askForLinks(client, input.item, files.slice(position), links)
         const got = links.get(file)
         if (got !== undefined && 'refused' in got) {
           skipped.push({ name: file.fileName, reason: got.refused })
@@ -384,7 +449,7 @@ export async function attachCommand(client: ApiClient, input: { item: string; fi
       message: `Attached ${done === '' ? 'nothing' : done}; not attached: ${skipped.map((s) => `${s.name} (${s.reason})`).join('; ')}`,
     })
   }
-  return { raw: { data: raw }, text: formatAttached(results) }
+  return { raw: { data: raw }, text: [formatAttached(results), ...resolved.notes].join('\n') }
 }
 
 /**
@@ -405,7 +470,7 @@ async function askForLinks(client: ApiClient, item: string, rest: readonly FileT
     chunk.push(file)
     queued += file.content.kind === 'blob' ? file.content.sizeBytes : 0
   }
-  const body = { files: chunk.map((file) => ({ item_id: item, filename: file.fileName, size_bytes: file.content.kind === 'blob' ? file.content.sizeBytes : 0 })) }
+  const body = { files: chunk.map((file) => ({ item_id: item, filename: file.fileName, size_bytes: file.content.kind === 'blob' ? file.content.sizeBytes : 0, ...replacesField(file) })) }
   let answer
   try {
     answer = (await client.data('POST', '/upload-links', largeUploadLinks, { body })).value
@@ -435,14 +500,14 @@ async function askForLinks(client: ApiClient, item: string, rest: readonly FileT
 async function attachOne(client: ApiClient, item: string, file: FileToAttach, made?: LargeUploadLink): Promise<Answer<Attached>> {
   switch (file.content.kind) {
     case 'bytes': {
-      const body = { filename: file.fileName, mime_type: file.mimeType, content_base64: Buffer.from(file.content.bytes).toString('base64') }
+      const body = { filename: file.fileName, mime_type: file.mimeType, content_base64: Buffer.from(file.content.bytes).toString('base64'), ...replacesField(file) }
       return client.data('POST', `/items/${path(item)}/attachments`, attached, { body })
     }
     case 'blob': {
       // A link made earlier in a chunk may be old by now (a slow upload ahead of it): ask for a fresh one instead
       const stale = made !== undefined && made.expires_at !== null && Date.parse(made.expires_at) - Date.now() < STALE_MS
       const link = made === undefined || stale
-        ? (await client.data('POST', `/items/${path(item)}/upload-links`, largeUploadLink, { body: { filename: file.fileName, size_bytes: file.content.sizeBytes } })).value
+        ? (await client.data('POST', `/items/${path(item)}/upload-links`, largeUploadLink, { body: { filename: file.fileName, size_bytes: file.content.sizeBytes, ...replacesField(file) } })).value
         : made
       if (link.finish_url === null) return fail({ kind: 'unexpected', message: 'Listspace answered without a link to finish a large upload. Update the CLI, or the server is older than it.' })
       await client.putToStorage(link.upload_url, file.content.blob)

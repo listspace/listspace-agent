@@ -28,8 +28,8 @@ If `allowed.next_item` is `no`, there is no loop. Work on the item the user name
 1. `next_item` with `board_id` (CLI: `listspace next <board> --json`). Defaults: To do first, then backlog, and the item moves to Doing when the level allows. Narrow it with `kinds` or `label_ids` when the user asked for a kind of work.
 2. `outcome: "empty"`: stop. `outcome: "claimed"`: the item is yours until `expires_at`. Read its `description` and `checklists`; if `moved_to` is null, `note` says why it stayed in its list.
 3. Do the work. Tick checklist items as you finish them.
-4. Log progress with `add_comment` on the item: what you changed, file paths, anything open. One comment per real step, not per keystroke. The CLI has no comment command yet; see [cli.md](cli.md).
-5. Finished: move it to the board's `done` list (`move_item`; CLI `listspace done <item>`). When `allowed.move_item_done` is `inbox`, send the move with `inbox: true` and a one-sentence `reason`; it waits for the user, which counts as suggested, not done. The move to done ends your claim (the result has `claim_ended`). Not finished: leave it where it is and say why in a comment.
+4. Log progress with `add_comment` on the item: what you changed, file paths, anything open. One comment per real step, not per keystroke. CLI: `listspace comment <item> "<markdown>" --json`.
+5. Finished: when the board has a `review` list (Ready for review), move the item there and comment with a link to your pull request or document; the user approves it into Done or sends it back with a comment. Otherwise move it to the board's `done` list (`move_item`; CLI `listspace done <item>`). When `allowed.move_item_done` is `inbox`, send the move with `inbox: true` and a one-sentence `reason`; it waits for the user, which counts as suggested, not done. The move to done ends your claim (the result has `claim_ended`), and so does the move from Doing to review (the result has `auto_claim` with `outcome: "released"`). Not finished: leave it where it is and say why in a comment.
 6. `release_item` (CLI: `listspace release <item>`) only when the claim is still yours: the move waits in the Inbox, or the item is not finished. Then back to step 1.
 
 ## Stop when
@@ -53,6 +53,7 @@ If `allowed.next_item` is `no`, there is no loop. Work on the item the user name
 Give the user a short summary:
 
 - Items done (moved to Done), with titles.
+- Items ready for review (moved to the review list), with titles and the link you gave.
 - Items suggested (waiting in the Inbox), with titles.
 - Items left in To do and backlog (a count is enough).
 - Anything blocked, and what is needed to unblock it.
